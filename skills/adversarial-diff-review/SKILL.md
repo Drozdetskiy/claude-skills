@@ -91,8 +91,10 @@ const results = await pipeline(
   l => agent(l.prompt, { label: `review:${l.key}`, phase: 'Review',
     schema: l.schema ?? FINDINGS_SCHEMA, model: l.model, agentType: 'diff-reviewer' }),
   (review, lens) => {
+    // A lens that died or was skipped returns null: that is NOT a clean lens. Record it, fail closed.
+    if (review == null) return { failedLens: lens.key }
     // Compliance per-item verdicts → findings: everything not 'implemented' goes to a refuter.
-    const findings = review?.findings ?? (review?.items ?? [])
+    const findings = review.findings ?? (review.items ?? [])
       .filter(i => i.status !== 'implemented')
       .map(i => ({ title: `plan item ${i.status}: ${i.item}`.slice(0, 120), file: i.evidence,
                    severity: i.status === 'missing' ? 'major' : 'minor',
@@ -106,16 +108,31 @@ framework behavior). Default to isReal=false if the code already handles it, if 
 an agreed decision, or if it is speculative without a concrete failure scenario.
 FINDING: ${f.title} [${f.severity}] in ${f.file}\n${f.description}`,
         { label: `verify:${f.title.slice(0, 40)}`, phase: 'Verify', schema: VERDICT_SCHEMA, agentType: 'finding-refuter' })
-        .then(v => ({ ...f, lens: lens.key, verdict: v }))))
+        .then(v => ({ ...f, lens: lens.key, verdict: v }))
+        // A refuter that died is NOT a refutation: keep the finding, with no verdict.
+        .catch(() => ({ ...f, lens: lens.key, verdict: null }))))
   }
 )
 
-const all = results.filter(Boolean).flat().filter(Boolean)
+// A lens whose stage threw comes back null; one whose reviewer died comes back { failedLens }.
+const failedLenses = results.flatMap((r, i) => r == null ? [ACTIVE[i].key] : r.failedLens ? [r.failedLens] : [])
+const all = results.filter(Array.isArray).flat()
 return {
-  confirmed: all.filter(f => f.verdict?.isReal),
-  refuted: all.filter(f => !f.verdict?.isReal).map(f => ({ title: f.title, why: f.verdict?.reasoning })),
+  // incomplete: some lens never reported. The review is NOT clean, whatever `confirmed` says.
+  incomplete: failedLenses.length > 0,
+  failedLenses,
+  confirmed: all.filter(f => f.verdict?.isReal === true),
+  // No verdict arrived: still blocking until a refuter rules on it.
+  unverified: all.filter(f => f.verdict == null),
+  refuted: all.filter(f => f.verdict != null && f.verdict.isReal !== true)
+    .map(f => ({ title: f.title, why: f.verdict.reasoning })),
 }
 ```
+
+**Fail closed.** A lens or refuter that dies is never read as a pass. `incomplete: true` means a
+lens never reported. Re-run the failed lenses before calling the review clean; never report it as
+"no findings". An `unverified` finding is blocking until a refuter rules on it: re-run its verifier,
+or treat it as confirmed. Only a verdict that actually arrived can refute.
 
 ## Lens design
 
