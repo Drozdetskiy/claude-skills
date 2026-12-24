@@ -1,83 +1,73 @@
 ---
 name: session-retro
-description: Mine Claude Code session transcripts for reusable knowledge — analyze the current session, a named session, or all recent sessions, and propose what to capture as a new SKILL or an auto-memory entry. Extracts the human-typed prompts with jq instead of reading whole transcripts, filters out programmatic sdk-cli runs, clusters recurring asks, and checks every candidate against the existing skill library so it never proposes a duplicate. Use at the end of a working session, when you notice you keep re-asking for the same multi-step thing, or periodically to harvest the last day or two of sessions.
+description: Mine Claude Code session transcripts for reusable knowledge — the current session, a named one, or all recent ones — and propose where each finding belongs (a new skill, a fix to an existing skill or template, a repo rule, a memory entry). Use at the end of a working session, when you keep re-asking for the same multi-step thing, to harvest the last days of sessions, or to judge how often a skill or a way of working is used and whether it works.
 ---
 
-# Session retro (mine sessions → skill + memory candidates)
+# Session retro (mine sessions → proposals)
 
-Battle-tested: distilled from the recurring "проанализируй сессию — что вынести в скил
-или память?" ask, which recurred across ~10 sessions in two days (and is the workflow
-this skill replaces). The output is **skill candidates + memory entries only**.
+The output is proposals, each with its evidence and the place it belongs. The user decides what gets built.
 
-## Two modes
+## Three questions
 
 | Mode | Input | Answers |
 |---|---|---|
-| **retro** (default) | the current session, or one session id | "what from THIS session is worth a skill or a memory?" |
-| **mine** | a date range and/or a set of project dirs | "what recurring patterns ACROSS sessions are skill candidates?" |
+| **retro** (default) | the current session, or one session id | What from this session is worth keeping? |
+| **mine** | a date range and/or a set of project dirs | Which asks recur across sessions? |
+| **usage** | a skill, a role or a practice, and a date range | How often is it used, and does it work? |
 
 ## Where the transcripts live
 
-`~/.claude/projects/<slug>/<session-uuid>.jsonl`, where `<slug>` is the working
-directory with `/`→`-` (e.g. `-Users-me-Development-foo`); the current session's dir is
-the slug of `cwd`. Top-level `*.jsonl` files are the sessions — ignore the nested
-`subagents/`, `tool-results/`, `wf_*/`, `*/journal*.jsonl`: those are orchestration
-internals, not conversations. Enumerate a window with
-`find ~/.claude/projects -mindepth 2 -maxdepth 2 -name '*.jsonl' -newermt '<date>'`.
+- **Sessions:** `~/.claude/projects/<slug>/<session-uuid>.jsonl`. The slug is the working directory with every
+  character that is not a letter or a digit turned into `-`, so it starts with `-`: pass such paths as `./-Users-…` or
+  absolute. Enumerate a window with
+  `find ~/.claude/projects -mindepth 2 -maxdepth 2 -name '*.jsonl' -newermt '<date>'`.
+- **Inside `<session-uuid>/`:** `subagents/` and `tool-results/`, the work the session handed out. Skip them when you
+  collect asks; read them when you judge results.
+- **Codex:** `~/.codex/sessions/YYYY/MM/DD/*.jsonl`, messages under `payload.type == "message"`. The first `user`
+  messages are injected instructions, not the person.
+- **Retention:** Claude Code deletes transcripts after `cleanupPeriodDays` (30 by default). State the window you really
+  covered. Lifetime counters per skill are in `~/.claude.json` under `skillUsage`.
 
-## Method — read prompts, not transcripts
+## Method
 
-Transcripts run to megabytes; never `Read` them whole. Pull just the signal:
+- **What the person asked.** Transcripts run to megabytes, so pull the human messages instead of reading the file:
 
-- **Human prompts** (what the user actually asked):
-  `jq -rc 'select(.type=="user") | .message.content' FILE` — keep plain-string / text
-  entries, drop `tool_result` arrays and the `<command-name>` / `<local-command-stdout>`
-  / caveat wrappers. The first human prompt is the session's PURPOSE; the rest are the
-  recurring asks. (`lastPrompt` fields also mark user turns.)
-- **Filter out non-human sessions.** Programmatic runs (Agent-SDK workers, loops) are not
-  user workflows and skew the counts: `jq -r '.entrypoint' FILE | head -1` — `sdk-cli` =
-  programmatic (skip), `cli` = interactive. (In one project 54 of 57 files were `sdk-cli`
-  wiki-worker runs — counting them would have invented a phantom pattern.)
-- **What was already automated:** `attributionSkill` and the `Skill`/`Agent` `tool_use`
-  calls show what ran via existing skills vs by hand — a pattern already driven by a skill
-  is saturated, not a candidate.
-- **Scale via fan-out.** For a `mine` over dozens of sessions, partition by project and
-  spawn read-only agents (Explore / general-purpose), each extracting and clustering its
-  cluster's prompts and returning a compact summary — then synthesize. Don't pull every
-  prompt into the main context.
+  ```bash
+  grep -h '"kind":"human"' FILE | jq -r 'select((.type=="user" and .origin.kind=="human")
+      or (.attachment.type=="queued_command" and .attachment.origin.kind=="human"))
+    | (.message.content // .attachment.prompt) as $c
+    | .timestamp[0:16] + "  " + (if ($c|type)=="string" then $c else ([$c[] | .text // empty] | join(" ")) end)'
+  ```
+
+  The second branch is what the person typed while the agent was working. Filtering on `type == "user"` alone loses it,
+  and those messages are often the corrections.
+- **Who ran the session.** `grep -m1 -o '"entrypoint":"[^"]*"' FILE` gives `cli` for a person and `sdk-cli` for a
+  program (pipeline workers, loops). The first line of the file does not carry the field. Leave `sdk-cli` out when you
+  collect asks: a loop's identical prompts read as a pattern. Count it for **usage**: a skill can live entirely in
+  pipelines.
+- **What already runs through a skill.** `Skill` and `Agent` `tool_use` calls and `<command-name>` entries. An ask that a
+  skill already serves is not a candidate.
+- **Whether it worked.** The asks show what was wanted, not what came of it. Follow the result: the files and reports the
+  agents wrote, what the person corrected afterwards, whether the change landed. A count alone does not show value.
+- **Many sessions.** Write one script that goes through the files in parallel and prints a compact table. Use a subagent
+  for what a script cannot judge, one per project or question.
 
 ## Judging a candidate
 
-- **It must recur** — appear in ≥2 sessions, or be one heavy multi-step workflow re-driven
-  by hand. A one-off is not a skill (it is usually a memory entry).
-- **Check the existing library first** (`~/.claude/skills` and the `~/Development/skills`
-  repo). If a skill already covers it, it is saturated — name the covering skill instead
-  of proposing a duplicate.
-- **Route each finding to the right home, not reflexively to a new skill:**
-  - recurring multi-step workflow with real gotchas → **new skill**;
-  - the workflow exists only because a generator/template ships incomplete (the same fix
-    re-applied per repo) → **fix the template**, not a new skill;
-  - an "always do X" rule → **CLAUDE.md / a rule**;
-  - a durable, non-obvious fact about the user or a project → **an auto-memory entry**.
-- **Separate symptom from cause.** Repeated manual fixes across sibling repos usually mean
-  the bootstrap is wrong — propose hardening the source, with a repair companion at most.
+- **It recurs:** at least two sessions, or one heavy workflow driven by hand. A single session yields memory entries far
+  more often than skills.
+- **Nothing covers it yet.** Check `~/.claude/skills`, installed plugins and the library repository. If a skill covers it,
+  name that skill, and say what to fix in it if it fell short.
+- **It goes to the right home:**
+  - a recurring multi-step workflow with real gotchas → **a new skill**;
+  - a skill that missed a case → **a fix to that skill**;
+  - the same repair in several repositories, because a generator or template ships incomplete → **a fix to the template**;
+    a skill on top would leave the generator broken;
+  - an "always do X" rule → **the repo's `CLAUDE.md` or `AGENTS.md`**, whichever holds its rules;
+  - a durable, non-obvious fact about the user or a project → **a memory entry**.
 
 ## Output
 
-A ranked list of candidates — each with name, one-line description, evidence (session ids
-+ the recurring ask), the routing verdict (new skill / fix template / rule / memory), and
-whether an existing skill already covers it. Plus drafted **memory entries** in the
-auto-memory file format for the durable facts. **Propose; don't auto-create.** Write a new
-`SKILL.md` only after the user approves the candidate; memory entries you may write per the
-memory rules. This skill finds and frames — it does not ship a skill unilaterally.
-
-## Gotchas
-
-- **Don't read whole transcripts** — jq the human prompts; a 2.5 MB session is ~5 turns of
-  signal buried in tool-result noise.
-- **`sdk-cli` sessions aren't workflows** — filter by `entrypoint`, or a loop of identical
-  machine-authored opening prompts reads as a "pattern."
-- **A candidate that's really a template gap is a trap** — a skill papering over an
-  incomplete generator leaves the generator broken; fix forward.
-- **Recurrence is the bar** — a single-session retro yields memory entries far more often
-  than skills; don't manufacture a skill from one session.
+A ranked list: name, one line on what it is, evidence (session ids and the ask in the person's words), its home, and what
+already covers it. Draft the memory entries in the memory file format; you may write those under the memory rules. Write or
+change a `SKILL.md` only after the user approves that candidate.

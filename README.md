@@ -23,7 +23,7 @@ prose is the gate; there is no per-repo linking.
 | [`task-handoff-spec`](skills/task-handoff-spec/SKILL.md) | Write a task spec a fresh session (possibly in another repo) executes without re-deriving context: scout target-repo conventions, decisions with rationale, adversarial test cases, dated file:line citations |
 | [`agent-ready-issue`](skills/agent-ready-issue/SKILL.md) | Bring a GitHub issue (or batch) to a shape an agent pipeline executes unattended: learn the house format from executed issues, fold comment rulings into the body, re-verify paths/counts at HEAD, why + expected result (planner owns how), Opus 5.5 guide task-control block, one-PR decomposition, publish after approval |
 | [`gh-fork-safety`](skills/gh-fork-safety/SKILL.md) | Run gh/git in a fork or multi-remote checkout: `gh repo set-default` before any query, pin `--repo/--base/--head`, the phantom-upstream failure mode, gh flag drift across versions |
-| [`session-retro`](skills/session-retro/SKILL.md) | Mine Claude Code session transcripts for reusable knowledge: retro the current session or mine all recent ones, pull human prompts with jq (not whole transcripts), filter programmatic sdk-cli runs, cluster recurring asks, route each to a new skill / template fix / rule / memory — proposes, never auto-creates |
+| [`session-retro`](skills/session-retro/SKILL.md) | Mine Claude Code session transcripts for reusable knowledge: retro one session, find asks that recur across sessions, or judge how often a skill is used and whether it works; pulls every human message with jq (mid-turn ones included), routes each finding to a new skill / skill or template fix / rule / memory — proposes, never auto-creates |
 | [`ios-localization`](skills/ios-localization/SKILL.md) | Localize an iOS app + its App Store listing into N languages: language-store plumbing, agent fan-out translation with per-language register rules, economical fixture/snapshot policy, ASC name-availability check, metadata-only deliver |
 | [`llm-structured-outputs-hardening`](skills/llm-structured-outputs-hardening/SKILL.md) | Harden an OpenAI(-compatible) Structured Outputs layer: enforce array cardinality in the schema not via retries, catch the SDK errors that bypass APIError, survive reasoning_effort enum drift, asymmetric per-finish-reason resample, latency-as-fallback-signal |
 | [`llm-prompt-i18n`](skills/llm-prompt-i18n/SKILL.md) | LLM prompt templates + multilingual output: str.format brace escaping, the literal-leak / negative-instruction anti-pattern, one source of truth for the active language, scoping localization (AI content is free, only static strings need work) |
@@ -60,7 +60,7 @@ anytime; only NEW sessions re-read the skill/agent list.
   files. Skills that reference agents via `agentType` must stay runnable without
   them (prompts self-sufficient, agents an upgrade).
 - Skills encode invariants and gotchas, not project specifics — project specifics
-  belong in that project's `CLAUDE.md`.
+  belong in that project's `CLAUDE.md` / `AGENTS.md`.
 - No `model:` pins in frontmatter — skills inherit the session model.
 - Every gotcha listed cost real debugging time; keep it that way.
 - Several long-lived literals are multi-homed across the three bootstraps (+
