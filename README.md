@@ -21,7 +21,6 @@ prose is the gate; there is no per-repo linking.
 | [`adversarial-diff-review`](skills/adversarial-diff-review/SKILL.md) | Multi-agent review of a branch diff: parallel lens reviewers (incl. substrate-contract — dependency claims checked against installed sources), each finding adversarially verified by an independent refuter; `light` mode = correctness + substrate-contract + spec-compliance only, for small diffs and budget runs |
 | [`task-handoff-spec`](skills/task-handoff-spec/SKILL.md) | Write a task spec a fresh session (possibly in another repo) executes without re-deriving context: scout target-repo conventions, decisions with rationale, adversarial test cases, dated file:line citations |
 | [`agent-ready-issue`](skills/agent-ready-issue/SKILL.md) | Bring a GitHub issue (or batch) to a shape an agent pipeline executes unattended: learn the house format from executed issues, fold comment rulings into the body, re-verify paths/counts at HEAD, why + expected result (planner owns how), Opus 5.5 guide task-control block, one-PR decomposition, publish after approval |
-| [`gh-fork-safety`](skills/gh-fork-safety/SKILL.md) | Run gh/git in a fork or multi-remote checkout: `gh repo set-default` before any query, pin `--repo/--base/--head`, the phantom-upstream failure mode, gh flag drift across versions |
 | [`session-retro`](skills/session-retro/SKILL.md) | Mine Claude Code session transcripts for reusable knowledge: retro one session, find asks that recur across sessions, or judge how often a skill is used and whether it works; pulls every human message with jq (mid-turn ones included), routes each finding to a new skill / skill or template fix / rule / memory — proposes, never auto-creates |
 | [`ios-localization`](skills/ios-localization/SKILL.md) | Localize an iOS app + its App Store listing into N languages: language-store plumbing, agent fan-out translation with per-language register rules, economical fixture/snapshot policy, ASC name-availability check, metadata-only deliver |
 | [`postgres-async-concurrency`](skills/postgres-async-concurrency/SKILL.md) | Concurrency/idempotency on async SQLAlchemy + asyncpg: the EvalPlanQual FOR UPDATE trap, get_or_create lying under races, non-blocking advisory locks for replay, position-bearing array ordering, loop-bound pool disposal in tests |
@@ -60,9 +59,8 @@ anytime; only NEW sessions re-read the skill/agent list.
   belong in that project's `CLAUDE.md` / `AGENTS.md`.
 - No `model:` pins in frontmatter — skills inherit the session model.
 - Every gotcha listed cost real debugging time; keep it that way.
-- Several long-lived literals are multi-homed across the three bootstraps (+
-  `gh-fork-safety`) rather than living in one place: the CLAUDE.md "Branching &
-  merging" paste-block, `.releaserc`, the gh-2.93 squash-merge REST-PATCH one-liner,
+- Several long-lived literals are multi-homed across the three bootstraps rather than
+  living in one place: the CLAUDE.md "Branching & merging" paste-block, `.releaserc`, the gh-2.93 squash-merge REST-PATCH one-liner,
   the feature-branch / squash+rebase merge model, and the PR-title-lint event/scope
   rule. `./check-consistency.sh` enforces the first three mechanically (byte-identical
   paste-block and `.releaserc` across the bootstraps; intact `PR_TITLE`/`BLANK`

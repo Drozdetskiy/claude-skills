@@ -102,7 +102,7 @@ while IFS= read -r file; do
 done < <(grep -rIl 'squash_merge_commit_title' "$REPO_DIR/skills" "$REPO_DIR/agents" 2>/dev/null)
 
 if [ "$patch_files" -eq 0 ]; then
-  echo "check-consistency: FAIL — no skill carries the squash-merge REST-PATCH at all (expected in the bootstraps + gh-fork-safety)" >&2
+  echo "check-consistency: FAIL — no skill carries the squash-merge REST-PATCH at all (expected in the bootstraps)" >&2
   fail=1
 fi
 
