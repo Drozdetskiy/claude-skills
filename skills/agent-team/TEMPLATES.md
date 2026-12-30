@@ -67,6 +67,34 @@
 <The file, its shape, its maximum length, the last line that answers yes or no.> Then the `.done` marker.
 ```
 
+## A team on duty: routing table and event
+
+In `team/README.md`:
+
+```markdown
+## Who takes what
+| What happened | Who takes it | What the person gets | Starts without asking |
+|---|---|---|---|
+| A question in Slack that waits for the person's answer | code reader, then skeptic | a proposed answer with its evidence | the investigation |
+| A request to review a pull request | review owner | findings and the text of the review | the review pipeline, if it publishes nothing |
+| A build failed on our branch | area expert | the cause and a proposed fix | the investigation |
+| Anything else | lead | one line | nothing |
+```
+
+`team/events/<YYYYMMDD-HHMM>-<slug>.md`, written by the watcher; the cursor of every source is in `team/work/watcher/`:
+
+```markdown
+# <What is asked, in one sentence>
+- Source: <link> · <who> · <time of the message> · seen <time from a clock>
+- Row: <row of the table>; sure or not, and why
+- Said: <short exact quote; no attachments, no secrets>
+- Around it: <earlier messages or open events it belongs to>
+- State: new | <role> has it | waits for the person | closed: <how>
+```
+
+To ring a role the watcher types the pointer into its window as the lead does (below). It looks on a timer of its own session (Claude: `/loop 10m <the pointer to its brief>`),
+or a background script waits for something new and its end wakes the session.
+
 ## Starting a session (Rex)
 
 `<mode>` is the permission mode the person approved in step 5, for example `auto` or `bypassPermissions`.
